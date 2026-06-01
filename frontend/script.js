@@ -28,8 +28,11 @@ function setupEventListeners() {
     chatInput.addEventListener('keypress', (e) => {
         if (e.key === 'Enter') sendMessage();
     });
-    
-    
+
+    // New chat button
+    const newChatButton = document.getElementById('newChatButton');
+    if (newChatButton) newChatButton.addEventListener('click', createNewSession);
+
     // Suggested questions
     document.querySelectorAll('.suggested-item').forEach(button => {
         button.addEventListener('click', (e) => {
@@ -82,7 +85,7 @@ async function sendMessage() {
 
         // Replace loading message with response
         loadingMessage.remove();
-        addMessage(data.answer, 'assistant', data.sources);
+        addMessage(data.answer, 'assistant', data.sources, false, data.course_info);
 
     } catch (error) {
         // Replace loading message with error
@@ -110,7 +113,7 @@ function createLoadingMessage() {
     return messageDiv;
 }
 
-function addMessage(content, type, sources = null, isWelcome = false) {
+function addMessage(content, type, sources = null, isWelcome = false, courseInfo = null) {
     const messageId = Date.now();
     const messageDiv = document.createElement('div');
     messageDiv.className = `message ${type}${isWelcome ? ' welcome-message' : ''}`;
@@ -121,11 +124,32 @@ function addMessage(content, type, sources = null, isWelcome = false) {
     
     let html = `<div class="message-content">${displayContent}</div>`;
     
+    if (courseInfo && courseInfo.length > 0) {
+        const cards = courseInfo.map(course => {
+            const titleHtml = course.course_link
+                ? `<a href="${course.course_link}" target="_blank" rel="noopener noreferrer" class="course-card-title">${escapeHtml(course.title)} ↗</a>`
+                : `<span class="course-card-title">${escapeHtml(course.title)}</span>`;
+            const lessonItems = course.lessons.map(lesson => {
+                const text = `Lesson ${lesson.lesson_number}: ${escapeHtml(lesson.lesson_title)}`;
+                return lesson.lesson_link
+                    ? `<li><a href="${lesson.lesson_link}" target="_blank" rel="noopener noreferrer">${text} ↗</a></li>`
+                    : `<li>${text}</li>`;
+            }).join('') || '<li>No lessons listed</li>';
+            return `<div class="course-card">${titleHtml}<ol class="lesson-list">${lessonItems}</ol></div>`;
+        }).join('');
+        html += `<div class="course-info-section">${cards}</div>`;
+    }
+
     if (sources && sources.length > 0) {
+        const sourceLinks = sources.map(s =>
+            s.url
+                ? `<a href="${s.url}" target="_blank" rel="noopener noreferrer" class="source-chip">${s.label} ↗</a>`
+                : `<span class="source-chip">${s.label}</span>`
+        ).join('');
         html += `
             <details class="sources-collapsible">
                 <summary class="sources-header">Sources</summary>
-                <div class="sources-content">${sources.join(', ')}</div>
+                <div class="sources-content">${sourceLinks}</div>
             </details>
         `;
     }

@@ -40,11 +40,29 @@ class QueryRequest(BaseModel):
     query: str
     session_id: Optional[str] = None
 
+class SourceItem(BaseModel):
+    """A source citation with optional link"""
+    label: str
+    url: Optional[str] = None
+
+class LessonItem(BaseModel):
+    """A single lesson with title and optional link"""
+    lesson_number: int
+    lesson_title: str
+    lesson_link: Optional[str] = None
+
+class CourseInfoItem(BaseModel):
+    """Full course info with title, link, and lesson list"""
+    title: str
+    course_link: Optional[str] = None
+    lessons: List[LessonItem] = []
+
 class QueryResponse(BaseModel):
     """Response model for course queries"""
     answer: str
-    sources: List[str]
+    sources: List[SourceItem]
     session_id: str
+    course_info: Optional[List[CourseInfoItem]] = None
 
 class CourseStats(BaseModel):
     """Response model for course statistics"""
@@ -63,12 +81,29 @@ async def query_documents(request: QueryRequest):
             session_id = rag_system.session_manager.create_session()
         
         # Process query using RAG system
-        answer, sources = rag_system.query(request.query, session_id)
-        
+        answer, sources, raw_course_info = rag_system.query(request.query, session_id)
+
+        course_info_items = [
+            CourseInfoItem(
+                title=ci["title"],
+                course_link=ci.get("course_link"),
+                lessons=[
+                    LessonItem(
+                        lesson_number=l["lesson_number"],
+                        lesson_title=l["lesson_title"],
+                        lesson_link=l.get("lesson_link")
+                    )
+                    for l in ci.get("lessons", [])
+                ]
+            )
+            for ci in raw_course_info
+        ] if raw_course_info else None
+
         return QueryResponse(
             answer=answer,
             sources=sources,
-            session_id=session_id
+            session_id=session_id,
+            course_info=course_info_items
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -116,4 +151,4 @@ class DevStaticFiles(StaticFiles):
     
     
 # Serve static files for the frontend
-app.mount("/", StaticFiles(directory="../frontend", html=True), name="static")
+app.mount("/", DevStaticFiles(directory="../frontend", html=True), name="static")

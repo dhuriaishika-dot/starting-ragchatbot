@@ -264,4 +264,25 @@ class VectorStore:
             return None
         except Exception as e:
             print(f"Error getting lesson link: {e}")
+
+    def get_course_full_info(self, course_title: str) -> Optional[Dict[str, Any]]:
+        """Return full course info: title, course_link, and parsed lesson list"""
+        import json
+        try:
+            results = self.course_catalog.get(ids=[course_title])
+            if results and results.get('metadatas') and results['metadatas']:
+                meta = results['metadatas'][0]
+                try:
+                    lessons = json.loads(meta.get('lessons_json', '[]'))
+                except (json.JSONDecodeError, TypeError):
+                    lessons = []
+                return {
+                    "title": meta.get('title', course_title),
+                    "course_link": meta.get('course_link'),
+                    "lessons": lessons
+                }
+            return None
+        except Exception as e:
+            print(f"Error getting course full info: {e}")
+            return None
     

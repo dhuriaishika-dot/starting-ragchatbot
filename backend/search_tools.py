@@ -22,7 +22,8 @@ class CourseSearchTool(Tool):
     
     def __init__(self, vector_store: VectorStore):
         self.store = vector_store
-        self.last_sources = []  # Track sources from last search
+        self.last_sources = []
+        self.last_course_info = []
     
     def get_tool_definition(self) -> Dict[str, Any]:
         """Return Anthropic tool definition for this tool"""
@@ -89,28 +90,43 @@ class CourseSearchTool(Tool):
         """Format search results with course and lesson context"""
         formatted = []
         sources = []  # Track sources for the UI
-        
+
         for doc, meta in zip(results.documents, results.metadata):
             course_title = meta.get('course_title', 'unknown')
             lesson_num = meta.get('lesson_number')
-            
+
             # Build context header
             header = f"[{course_title}"
             if lesson_num is not None:
                 header += f" - Lesson {lesson_num}"
             header += "]"
-            
-            # Track source for the UI
-            source = course_title
+
+            # Build source label and look up link
+            label = course_title
             if lesson_num is not None:
-                source += f" - Lesson {lesson_num}"
-            sources.append(source)
-            
+                label += f" - Lesson {lesson_num}"
+            url = (
+                self.store.get_lesson_link(course_title, lesson_num)
+                if lesson_num is not None
+                else self.store.get_course_link(course_title)
+            )
+            sources.append({"label": label, "url": url})
+
             formatted.append(f"{header}\n{doc}")
-        
+
         # Store sources for retrieval
         self.last_sources = sources
-        
+
+        # Collect full course info for each unique course in results
+        seen = dict.fromkeys(
+            meta.get('course_title') for meta in results.metadata
+            if meta.get('course_title')
+        )
+        self.last_course_info = [
+            info for title in seen
+            if (info := self.store.get_course_full_info(title)) is not None
+        ]
+
         return "\n\n".join(formatted)
 
 class ToolManager:
@@ -141,14 +157,22 @@ class ToolManager:
     
     def get_last_sources(self) -> list:
         """Get sources from the last search operation"""
-        # Check all tools for last_sources attribute
         for tool in self.tools.values():
             if hasattr(tool, 'last_sources') and tool.last_sources:
                 return tool.last_sources
         return []
 
+    def get_last_course_info(self) -> list:
+        """Get full course info from the last search operation"""
+        for tool in self.tools.values():
+            if hasattr(tool, 'last_course_info') and tool.last_course_info:
+                return tool.last_course_info
+        return []
+
     def reset_sources(self):
-        """Reset sources from all tools that track sources"""
+        """Reset sources and course info from all tools that track them"""
         for tool in self.tools.values():
             if hasattr(tool, 'last_sources'):
                 tool.last_sources = []
+            if hasattr(tool, 'last_course_info'):
+                tool.last_course_info = []
