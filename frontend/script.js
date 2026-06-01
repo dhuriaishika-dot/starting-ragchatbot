@@ -15,11 +15,41 @@ document.addEventListener('DOMContentLoaded', () => {
     sendButton = document.getElementById('sendButton');
     totalCourses = document.getElementById('totalCourses');
     courseTitles = document.getElementById('courseTitles');
-    
+
+    initTheme();
     setupEventListeners();
     createNewSession();
     loadCourseStats();
 });
+
+// Theme toggle
+function initTheme() {
+    const saved = localStorage.getItem('theme');
+    if (saved === 'light') applyTheme('light', false);
+}
+
+function applyTheme(theme, animate = true) {
+    const btn = document.getElementById('themeToggle');
+    if (animate) {
+        document.documentElement.classList.add('theme-transitioning');
+        setTimeout(() => document.documentElement.classList.remove('theme-transitioning'), 350);
+    }
+    if (theme === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+        btn.setAttribute('aria-label', 'Switch to dark mode');
+        btn.setAttribute('title', 'Switch to dark mode');
+    } else {
+        document.documentElement.removeAttribute('data-theme');
+        btn.setAttribute('aria-label', 'Switch to light mode');
+        btn.setAttribute('title', 'Switch to light mode');
+    }
+    localStorage.setItem('theme', theme);
+}
+
+function toggleTheme() {
+    const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+    applyTheme(isLight ? 'dark' : 'light');
+}
 
 // Event Listeners
 function setupEventListeners() {
@@ -32,6 +62,10 @@ function setupEventListeners() {
     // New chat button
     const newChatButton = document.getElementById('newChatButton');
     if (newChatButton) newChatButton.addEventListener('click', createNewSession);
+
+    // Theme toggle
+    const themeToggle = document.getElementById('themeToggle');
+    if (themeToggle) themeToggle.addEventListener('click', toggleTheme);
 
     // Suggested questions
     document.querySelectorAll('.suggested-item').forEach(button => {
